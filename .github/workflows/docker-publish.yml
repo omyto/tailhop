@@ -33,7 +33,28 @@ jobs:
           printf 'version=%s\n' "${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Reject superseded release tag
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+
+          pattern = r'v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+          tag = os.environ['RELEASE_TAG']
+          tags = subprocess.run(['git', 'tag', '--list'], check=True, capture_output=True, text=True).stdout.splitlines()
+          stable = {name: tuple(map(int, match.groups())) for name in tags if (match := re.fullmatch(pattern, name))}
+          if tag not in stable:
+              raise SystemExit('::error::Release tag is missing or is not a stable version.')
+          latest = max(stable, key=stable.get)
+          if stable[tag] < stable[latest]:
+              raise SystemExit(f'::error::Refusing superseded release tag {tag}; highest stable tag is {latest}.')
+          print(f'Release tag {tag} is the highest stable tag.')
+          PY
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod

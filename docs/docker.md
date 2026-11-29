@@ -261,9 +261,15 @@ docker pull omyto/tailhop:0.2.0
 
 `0.2.0` illustrates a versioned tag; choose a version published on Docker Hub.
 Each stable release publishes its versioned tag and `latest` from the same
-multi-platform build (`linux/amd64`, `linux/arm64`). `latest` follows publication
-order, not the highest SemVer version; rerunning an older stable release may
-overwrite it. Prerelease tags are rejected. Pulling and recreating with the same
+multi-platform build (`linux/amd64`, `linux/arm64`). Before Go setup or builds,
+the release workflows fetch all tags and reject versions lower than the highest
+stable `vMAJOR.MINOR.PATCH` tag, using numeric SemVer comparison. This includes
+tags without a published GitHub Release. Rerunning the highest stable tag is
+allowed; prerelease and malformed tags do not count toward the highest version.
+Run releases sequentially and wait for each to finish before starting the next:
+the guard checks tags at checkout time and does not serialize different releases.
+Historical workflow runs use their original automation and may lack this guard.
+Pulling and recreating with the same
 state volume is required to update containers and retain identity.
 
 ## Non-root runtime and persistent state

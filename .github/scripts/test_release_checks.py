@@ -1,4 +1,4 @@
-"""Check release dependencies and execute the actual CI security commands offline."""
+"""Exercise release guards and the actual CI security commands offline."""
 
 import os
 from pathlib import Path
@@ -12,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 CI = (ROOT / '.github/workflows/ci.yml').read_text()
 TARGETS = ['FuzzAuthority', 'FuzzPublicIP', 'FuzzStripHeaders']
+RELEASE_WORKFLOWS = ['docker-publish.yml', 'linux-binaries.yml']
 
 
 def job(workflow, name):
@@ -19,8 +20,8 @@ def job(workflow, name):
     return re.search(r'^  ' + name + r':\n(.*?)(?=^  \S|\Z)', jobs, re.M | re.S)[1]
 
 
-def command(step_name):
-    step = CI.split('      - name: ' + step_name + '\n', 1)[1].split('\n      - ', 1)[0]
+def command(step_name, workflow=CI):
+    step = workflow.split('      - name: ' + step_name + '\n', 1)[1].split('\n      - ', 1)[0]
     run = re.search(r'^        run: (.*)$', step, re.M)[1]
     if run == '|':
         return textwrap.dedent(step.split('        run: |\n', 1)[1])
@@ -28,6 +29,79 @@ def command(step_name):
 
 
 class ReleaseChecksTests(unittest.TestCase):
+    def test_release_tag_guard_precedes_build_tooling_and_fetches_all_tags(self):
+        commands = []
+        for filename in RELEASE_WORKFLOWS:
+            with self.subTest(workflow=filename):
+                workflow = (ROOT / '.github/workflows' / filename).read_text()
+                before, after = workflow.split('      - name: Reject superseded release tag\n', 1)
+                self.assertIn('fetch-depth: 0', before)
+                self.assertNotIn('actions/setup-go@', before)
+                self.assertIn('actions/setup-go@', after)
+                commands.append(command('Reject superseded release tag', workflow))
+        self.assertEqual(commands[0], commands[1])
+
+    def run_tag_guard(self, tag, tags, annotated=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, RELEASE_TAG=tag, GIT_CONFIG_GLOBAL=os.devnull,
+                       GIT_CONFIG_NOSYSTEM='1', GIT_AUTHOR_NAME='Fixture',
+                       GIT_AUTHOR_EMAIL='fixture@example.com', GIT_COMMITTER_NAME='Fixture',
+                       GIT_COMMITTER_EMAIL='fixture@example.com')
+
+            def git(*args):
+                subprocess.run(['git', *args], cwd=tmp, env=env, check=True,
+                               capture_output=True, text=True)
+
+            if tags is not None:
+                git('init', '-q')
+                git('commit', '--allow-empty', '-qm', 'fixture')
+                for name in tags:
+                    if annotated:
+                        git('tag', '-a', name, '-m', 'fixture')
+                    else:
+                        git('tag', name)
+            workflow = (ROOT / '.github/workflows/docker-publish.yml').read_text()
+            return subprocess.run(['bash', '-euo', 'pipefail', '-c',
+                                   command('Reject superseded release tag', workflow)],
+                                  cwd=tmp, env=env, capture_output=True, text=True)
+
+    def test_release_tag_guard_rejects_lower_numeric_versions(self):
+        for old, latest in [('v1.9.0', 'v1.10.0'), ('v2.0.0', 'v10.0.0'),
+                            ('v1.0.9', 'v1.0.10')]:
+            with self.subTest(tag=old):
+                result = self.run_tag_guard(old, [old, latest])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f'Refusing superseded release tag {old}', result.stderr)
+                self.assertIn(f'highest stable tag is {latest}', result.stderr)
+
+    def test_release_tag_guard_allows_highest_tag_and_ignores_unstable_names(self):
+        for annotated in [False, True]:
+            with self.subTest(annotated=annotated):
+                result = self.run_tag_guard('v1.10.0', [
+                    'v1.9.0', 'v1.10.0', 'v2.0.0-rc.1', 'v99.0.0+build',
+                    'v02.0.0', 'v2.00.0', 'v2.0.00', 'latest',
+                ], annotated=annotated)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('v1.10.0 is the highest stable tag', result.stdout)
+
+    def test_release_tag_guard_allows_first_stable_release(self):
+        result = self.run_tag_guard('v0.0.0', ['v0.0.0'])
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_release_tag_guard_fails_on_missing_or_invalid_tags(self):
+        for tag, tags in [('v1.0.0', []), ('v1.0.0', ['v0.9.0']),
+                          ('v1.0.0-rc.1', ['v1.0.0-rc.1']),
+                          ('v01.0.0', ['v01.0.0'])]:
+            with self.subTest(tag=tag, tags=tags):
+                result = self.run_tag_guard(tag, tags)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Release tag is missing or is not a stable version', result.stderr)
+
+    def test_release_tag_guard_fails_when_git_cannot_read_tags(self):
+        result = self.run_tag_guard('v1.0.0', None)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('is the highest stable tag', result.stdout)
+
     def test_publication_requires_security_on_the_payload_commit(self):
         for filename, producer, publication in [
             ('linux-binaries.yml', 'build', 'release'),

@@ -1,58 +1,45 @@
 # Security and limitations
 
-tailhop is a tiny, explicit forward proxy for trusted Tailnet peers to reach public destinations. It is not a complete SSRF defense, content filter, or whole-device exit node. Applications must opt in to using it.
+tailhop provides public internet access for trusted Tailnet peers. It is not a
+complete SSRF defense, content filter, or whole-device exit node.
 
 ## Inbound authorization
 
-Tailnet grants/ACLs are the authorization boundary. Restrict access to intended peers on the configured proxy port (8080 by default). Inbound connections arrive only through tsnet; no public proxy port or separate tailscaled daemon is needed.
-
-There is no additional username/password authentication or per-user quota. Logging uses the source IP of the tsnet connection, not client-supplied forwarding headers; it does not perform per-request WhoIs lookups.
+Restrict Tailnet grants/ACLs to intended peers on the proxy port (8080 by default).
+There is no additional proxy password or per-user authorization. Connections arrive
+through tsnet; no public proxy port is needed.
 
 ## Outbound destinations
 
-Both HTTP forwarding and CONNECT permit destination ports **80 and 443 only**. Every new upstream TCP connection validates its destination at the dialing boundary. DNS answers are filtered and deduplicated, then a vetted **numeric IP** is dialed rather than resolving the hostname again. This prevents DNS rebinding between validation and connection. Reused HTTP connections remain pinned to the already vetted peer; mixed DNS answers use only permitted addresses.
+HTTP and CONNECT allow only public IPs on ports 80 and 443. Each new connection
+filters DNS results and dials a validated numeric IP without resolving again.
+Private, loopback, link-local, CGNAT, metadata, and other special-use ranges are
+blocked; see the [policy implementation](../internal/proxy/policy.go).
 
-The policy rejects loopback, private, link-local, CGNAT, unspecified, multicast, broadcast, metadata, documentation, benchmarking, and reserved/special-use ranges. IPv4-mapped IPv6 is normalized before classification, preventing mapped representations from bypassing IPv4 restrictions. IPv6 is accepted only within 2000::/3 minus conservative special-purpose and transition-space exclusions. Public exceptions inside excluded prefixes are deliberately denied.
-
-See the [policy implementation](../internal/proxy/policy.go) and [IANA IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/) / [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/) registries when reviewing exclusions. Classification cannot compensate for a host that routes nominally public IPs to sensitive internal services. A reachable public service can itself relay traffic elsewhere. Apply appropriate host/network egress controls for your environment.
-
-Outbound connections use the host/container's normal network stack and route, not tsnet dialing. The forwarding transport does not inherit `HTTP_PROXY`/`HTTPS_PROXY` settings. Docker bridge networking usually adds host/upstream NAT; VPNs, cloud networking, and routing policy can change the actual egress path.
-
-## Encryption and protocol boundaries
-
-Tailscale protects the Tailnet leg. Ordinary HTTP remains plaintext between tailhop and the destination. HTTPS through CONNECT retains the client's end-to-end TLS without interception; certificate verification remains the client's responsibility.
-
-CONNECT tunnels arbitrary TCP streams on permitted ports without inspecting their contents. Port restrictions therefore do not enforce HTTP/TLS-only traffic. Hop-by-hop headers and proxy credentials are stripped from ordinary HTTP forwarding, but this does not make untrusted destinations safe.
-
-There is no SOCKS, UDP/QUIC forwarding, HTTP/2 CONNECT, HTTPS proxy listener, Upgrade/WebSocket forwarding, reverse proxying, TLS interception, caching, dashboard, private-subnet access, or automatic device-wide routing.
+A public service can relay traffic elsewhere, and host routing can send nominally
+public IPs to internal services. Apply host/network egress controls as needed.
+CONNECT carries arbitrary TCP bytes on allowed ports without protocol inspection.
+Ordinary HTTP is plaintext on the internet leg; HTTPS retains client-to-origin TLS.
 
 ## Secrets and state
 
-For manual setup, use browser login through the URL in the logs. Keep that URL
-private. For automation, supply `TS_AUTHKEY` for enrollment, using a key suited
-to your Tailnet's approval/tag policy. Neither method needs to be repeated while
-persisted state remains valid.
+Keep browser login URLs, auth keys, state, and state backups private. State
+contains node credentials: retain it across updates with mode 0700 and ownership
+matching the runtime user. Never run two nodes with the same identity.
 
-After key enrollment, remove `TS_AUTHKEY` from its source and recreate the
-container or restart the native process/service. Keep the state. Restarting a
-container alone does not clear its saved environment.
-
-Environment values can be inspected by privileged operators and container
-administrators. Keep environment files private and out of version control.
-Use `docker compose config --quiet` to avoid printing resolved credentials.
-The optional `--auth-key` flag can also expose literal keys through shell history,
-process listings, and container metadata; remove it after enrollment.
-
-State contains node credentials. Keep `/var/lib/tailhop` private (mode 0700), owned by the runtime user, and persistent across updates. Protect backups as secrets too. Deleting state may require enrollment again and create a new identity. Do not store it in a temporary directory or commit it. See [Docker](docker.md) and [Linux installation](../INSTALL.md) for ownership details.
+CLI keys can appear in history and process listings; environment values are
+visible to privileged operators. Remove enrollment keys after use and restart
+native processes or recreate containers. A container restart does not clear its
+saved environment. See [Docker enrollment](docker.md#automated-enrollment-with-ts_authkey).
 
 ## Resource exhaustion
 
-`MAX_CLIENTS=100` is a global inbound TCP connection limit, not per-client fairness. One peer can occupy every slot, including with idle keep-alive or pending CONNECT requests. Excess connections are closed promptly without an HTTP response.
+One peer can consume the global connection limit. Inactivity timeouts do not
+limit active transfer duration, bandwidth, or total memory/CPU use. Restrict access
+and apply deployment resource limits for your workload.
 
-`IDLE_TIMEOUT=10m` releases inactive HTTP connections and tunnels, including stalled HTTP streams. Successful traffic in either direction resets inactivity, so active transfers can continue indefinitely. There is no per-client quota, rate limit, bandwidth cap, or absolute transfer lifetime. The connection limit alone does not bound all memory, CPU, or process resources.
+## Verification
 
-Use restrictive grants/ACLs and appropriate container resource limits or systemd drop-ins. Tune limits for tsnet and the intended workload. See [connection lifecycle and timeouts](configuration.md).
-
-## Verification boundaries
-
-Credential-free tests exercise local forwarding, policy, cancellation, and lifecycle behavior. They do not establish live enrollment, ACL enforcement, deployment permissions, observed egress IP, or host sandbox compatibility. Run the [Docker smoke checks](docker.md#manual-verification) or [native service checks](../INSTALL.md#sign-in-and-verify) on the actual deployment.
+Unit tests do not establish live enrollment, ACL enforcement, egress routing, or
+runtime permissions. Verify the actual deployment using the [Docker checks](docker.md#manual-verification)
+or [Linux guide](../INSTALL.md#sign-in-and-verify).

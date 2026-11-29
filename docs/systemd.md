@@ -29,11 +29,11 @@ Start with the bundled [INSTALL.md](../INSTALL.md): it covers direct execution a
 
 The binary workflow creates or updates a **GitHub Draft Release** after Go checks, package validation, archive integrity verification, and the shared CI security gate succeed. The gate checks out the exact commit used to build the archives and requires fuzzing plus Linux amd64/arm64 vulnerability scans to pass. A failure, cancellation, missing fuzz target or skipped gate blocks draft asset changes. A private Actions build artifact may already exist, but is not attached to a release until the gate passes. The workflow never publishes a release. Draft assets are not public downloads; a maintainer must review and publish a verified draft. An authorized maintainer can rebuild the existing tag without changing it:
 
-1. Make [linux-binaries.yml](../.github/workflows/linux-binaries.yml) available on the default branch for manual execution. Choose the highest existing stable `vMAJOR.MINOR.PATCH` tag containing `install.sh`, `INSTALL.md`, `LICENSE`, both `THIRD_PARTY_NOTICES` and `packaging/THIRD_PARTY_NOTICES`, and both systemd packaging files. Before Go setup or builds, the workflow fetches all tags and rejects a lower version using numeric SemVer comparison, including when the highest tag has no published GitHub Release. Prerelease and malformed tags do not count toward the highest version. Everything bundled must come from that tagged source.
+1. Make [linux-binaries.yml](../.github/workflows/linux-binaries.yml) available on the default branch for manual execution. Choose the highest existing stable `vMAJOR.MINOR.PATCH` tag containing `install.sh`, `INSTALL.md`, `LICENSE`, and both systemd packaging files. Before Go setup or builds, the workflow fetches all tags and rejects a lower version using numeric SemVer comparison, including when the highest tag has no published GitHub Release. Prerelease and malformed tags do not count toward the highest version. Everything bundled must come from that tagged source.
 2. Open **Actions → Linux binaries → Run workflow**. Select the default branch as the workflow source and enter the chosen tag in `release_tag`. The workflow checks out and verifies that exact tagged commit before testing/building. Do not repush, move, or recreate tags.
 3. After both jobs succeed, open **Releases** and select the draft for that tag. Download only the archive matching the target machine: `tailhop_<version>_linux_amd64.tar.gz` for `x86_64`, or `tailhop_<version>_linux_arm64.tar.gz` for `aarch64` (`uname -m` identifies it).
 
-The existing `v0.1.0` tag predates the installation guide and third-party notices. The workflow rejects tags missing required materials rather than mixing old binaries with newer files. A maintainer must later choose a new version tag containing all required files; no existing tag should be moved.
+The existing `v0.1.0` tag predates the installation guide. The workflow rejects tags missing required materials rather than mixing old binaries with newer files. A maintainer must later choose a new version tag containing all required files; no existing tag should be moved.
 
 Draft release assets are separate from the temporary Actions artifact used between jobs. That artifact still requests 30-day retention, subject to repository policy; its expiration does not remove the draft assets. Drafts require authorized access and may be deleted by maintainers. After release review, publish the draft to make its archives available through the official Releases page. There are no checksum manifest files inside archives or as release assets. The build job passes each verified archive’s SHA-256 through workflow outputs; the release job verifies downloaded artifact bytes against those hashes before any release changes, and checks uploads against GitHub asset digests.
 
@@ -49,8 +49,6 @@ Each archive includes:
 tailhop
 install.sh
 LICENSE
-THIRD_PARTY_NOTICES
-packaging/THIRD_PARTY_NOTICES
 INSTALL.md
 packaging/systemd/tailhop.service
 packaging/systemd/tailhop.env.example

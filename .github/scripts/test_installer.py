@@ -130,8 +130,7 @@ class InstallerTests(unittest.TestCase):
         self.payload = self.root / 'payload with spaces'
         self.payload.mkdir()
         shutil.copy(ROOT / 'install.sh', self.payload)
-        for name in ('LICENSE', 'THIRD_PARTY_NOTICES'):
-            shutil.copy(ROOT / name, self.payload)
+        shutil.copy(ROOT / 'LICENSE', self.payload)
         shutil.copytree(ROOT / 'packaging', self.payload / 'packaging')
         (self.payload / 'tailhop').write_bytes(b'new binary')
         self.host = self.root / 'host'
@@ -180,10 +179,9 @@ class InstallerTests(unittest.TestCase):
         unit = self.host / 'etc/systemd/system/tailhop.service'
         self.assertEqual(unit.read_bytes(), (ROOT / 'packaging/systemd/tailhop.service').read_bytes())
         self.assertEqual(unit.stat().st_mode & 0o777, 0o644)
-        for name in ('LICENSE', 'THIRD_PARTY_NOTICES'):
-            source = ROOT / ('packaging/THIRD_PARTY_NOTICES' if name == 'THIRD_PARTY_NOTICES' else name)
-            self.assertEqual((self.host / 'usr/local/share/doc/tailhop' / name).read_bytes(),
-                             source.read_bytes())
+        self.assertEqual((self.host / 'usr/local/share/doc/tailhop/LICENSE').read_bytes(),
+                         (ROOT / 'LICENSE').read_bytes())
+        self.assertFalse((self.host / 'usr/local/share/doc/tailhop/THIRD_PARTY_NOTICES').exists())
         for relative in ('etc/tailhop/tailhop.env', 'var/lib/tailhop/tailscaled.state',
                          'etc/systemd/system/tailhop.service.d/custom.conf'):
             path = self.host / relative
@@ -213,14 +211,6 @@ class InstallerTests(unittest.TestCase):
                 self.assertNotEqual(self.run_installer(**env).returncode, 0)
                 self.assertEqual(list(self.host.iterdir()), [])
                 self.assertEqual(self.calls('useradd'), [])
-
-    def test_missing_bundled_notices_prevents_installation(self):
-        (self.payload / 'packaging/THIRD_PARTY_NOTICES').unlink()
-        result = self.run_installer('--no-start')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Missing regular payload file: packaging/THIRD_PARTY_NOTICES', result.stderr)
-        self.assertEqual(list(self.host.iterdir()), [])
-        self.assertEqual(self.calls('useradd'), [])
 
     def test_help_and_unknown_option(self):
         result = self.run_installer('--help', FAKE_UID='1000')
@@ -344,10 +334,10 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('_SYSTEMD_INVOCATION_ID=' + 'a' * 32, self.calls('journalctl')[0])
 
     def prepare_release(self, arch='amd64', extra=None, replacement=None, legacy=False):
-        materials = ['tailhop', 'install.sh', 'LICENSE', 'THIRD_PARTY_NOTICES', 'packaging/THIRD_PARTY_NOTICES', 'INSTALL.md',
+        materials = ['tailhop', 'install.sh', 'LICENSE', 'INSTALL.md',
                      'packaging/systemd/tailhop.service', 'packaging/systemd/tailhop.env.example']
         if legacy:
-            materials.remove('packaging/THIRD_PARTY_NOTICES')
+            materials.append('THIRD_PARTY_NOTICES')
         archive = self.root / 'release.tar.gz'
         with tarfile.open(archive, 'w:gz') as payload:
             for name in materials:
@@ -388,7 +378,6 @@ class InstallerTests(unittest.TestCase):
 
     def test_legacy_archive_delegates_to_its_bundled_installer(self):
         (self.payload / 'install.sh').write_text('#!/bin/sh\nprintf "legacy installer\\n"\n')
-        shutil.copy(ROOT / 'packaging/THIRD_PARTY_NOTICES', self.payload / 'THIRD_PARTY_NOTICES')
         self.prepare_release(legacy=True)
         result = self.run_streamed('--no-start')
         self.assertEqual(result.returncode, 0, result.stderr)

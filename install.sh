@@ -223,16 +223,15 @@ download_release() (
 tailhop
 install.sh
 LICENSE
-THIRD_PARTY_NOTICES
-packaging/THIRD_PARTY_NOTICES
 INSTALL.md
 packaging/systemd/tailhop.service
 packaging/systemd/tailhop.env.example
 EOF
-    entries=8
+    entries=6
     if ! cmp -s "$download_tmp/actual" "$download_tmp/expected"; then
-        # Older releases keep the complete bundled notices at the archive root.
-        awk '$0 != "packaging/THIRD_PARTY_NOTICES"' "$download_tmp/expected" > "$download_tmp/legacy-expected"
+        # Accept older archives that included notices beside the binary.
+        printf '%s\n' THIRD_PARTY_NOTICES >> "$download_tmp/expected"
+        LC_ALL=C sort "$download_tmp/expected" > "$download_tmp/legacy-expected"
         cmp -s "$download_tmp/actual" "$download_tmp/legacy-expected" || fail 'Unexpected archive layout; refusing installation.'
         entries=7
     fi
@@ -292,7 +291,7 @@ main() {
         fail 'A running systemd system manager is required.'
 
     source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-    for file in tailhop packaging/systemd/tailhop.service LICENSE THIRD_PARTY_NOTICES packaging/THIRD_PARTY_NOTICES; do
+    for file in tailhop packaging/systemd/tailhop.service LICENSE; do
         [ -f "$source_dir/$file" ] && [ ! -L "$source_dir/$file" ] ||
             fail "Missing regular payload file: $file (extract a verified archive or build tailhop first)."
     done
@@ -344,7 +343,6 @@ EOF
     install -o root -g root -m 0644 "$source_dir/packaging/systemd/tailhop.service" "$unit_tmp"
     install -d -o root -g root -m 0755 /usr/local/share/doc/tailhop
     install -o root -g root -m 0644 "$source_dir/LICENSE" /usr/local/share/doc/tailhop/LICENSE
-    install -o root -g root -m 0644 "$source_dir/packaging/THIRD_PARTY_NOTICES" /usr/local/share/doc/tailhop/THIRD_PARTY_NOTICES
 
     [ -n "$group_entry" ] || groupadd --system tailhop
     [ -n "$user_entry" ] || useradd --system --gid tailhop --home-dir /var/lib/tailhop \

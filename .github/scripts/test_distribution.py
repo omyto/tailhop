@@ -12,7 +12,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MATERIALS = ['install.sh', 'LICENSE', 'THIRD_PARTY_NOTICES', 'packaging/THIRD_PARTY_NOTICES', 'INSTALL.md',
+MATERIALS = ['install.sh', 'LICENSE', 'INSTALL.md',
              'packaging/systemd/tailhop.service', 'packaging/systemd/tailhop.env.example']
 
 
@@ -25,11 +25,11 @@ class DistributionTests(unittest.TestCase):
         dockerfile = (ROOT / 'Dockerfile').read_text()
         runtime = dockerfile.split('FROM debian:', 1)[1]
         self.assertIn('COPY LICENSE /usr/share/doc/tailhop/', runtime)
-        self.assertIn('COPY packaging/THIRD_PARTY_NOTICES /usr/share/doc/tailhop/', runtime)
+        self.assertNotIn('THIRD_PARTY_NOTICES', runtime)
         self.assertIn('USER 10001:10001', runtime)
         context = (ROOT / '.dockerignore').read_text().splitlines()
         self.assertIn('!LICENSE', context)
-        self.assertIn('!packaging/THIRD_PARTY_NOTICES', context)
+        self.assertNotIn('!THIRD_PARTY_NOTICES', context)
 
     def test_archive_recipe(self):
         workflow = (ROOT / '.github/workflows/linux-binaries.yml').read_text()

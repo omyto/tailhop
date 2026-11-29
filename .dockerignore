@@ -18,6 +18,3 @@ internal/proxy/**
 
 # Required licensing materials copied into the final runtime image.
 !LICENSE
-!packaging
-packaging/**
-!packaging/THIRD_PARTY_NOTICES

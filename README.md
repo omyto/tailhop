@@ -70,4 +70,4 @@ Tailnet grants/ACLs control access.
 For more options, see [configuration](docs/configuration.md),
 [Docker and Compose](docs/docker.md), and [security](docs/security.md).
 
-Licensed under [MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES).
+Licensed under [MIT](LICENSE). See [third-party licenses](THIRD_PARTY_NOTICES).

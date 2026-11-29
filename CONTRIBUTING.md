@@ -3,7 +3,7 @@
 Focused fixes, tests, and documentation improvements are welcome. Keep tailhop a
 tiny, explicit Tailnet-native forward proxy: standard Go networking, tsnet inbound,
 ordinary host networking outbound, and small, auditable changes. Read [SPEC.md](SPEC.md)
-for the implementation contract and scope before proposing behavioral changes.
+for the design boundaries before proposing behavioral changes.
 
 ## Build and test
 

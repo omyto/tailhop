@@ -69,7 +69,8 @@ Follow `INSTALL.md` in that directory. It needs no repository clone or extra con
 
 ### Build from source
 
-From the repository root, build as your regular user with Go 1.27.3 or newer:
+From the repository root, build as your regular user with Go 1.27.4 or newer
+(selected by `mise.toml`; see the [toolchain setup](../CONTRIBUTING.md#build-and-test)):
 
 ```sh
 go build -trimpath -o tailhop ./cmd/tailhop

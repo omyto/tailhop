@@ -7,11 +7,20 @@ for the implementation contract and scope before proposing behavioral changes.
 
 ## Build and test
 
-Install Go 1.27.3 or newer and run these commands from the repository root.
-`go.mod` enforces 1.27.3 as the minimum security-patched toolchain; official CI,
-Linux release builds, and the Docker builder resolve to Go 1.27.3. A separate
+Use mise to install and select the project's pinned Go 1.27.4 toolchain:
+
+```sh
+mise trust
+mise install
+mise exec -- go version
+```
+
+With mise shell activation enabled, run the commands below from the repository
+root; otherwise prefix them with `mise exec --`.
+`go.mod` enforces 1.27.4 as the minimum security-patched toolchain; official CI,
+Linux release builds, and the Docker builder resolve to Go 1.27.4. A separate
 `toolchain` directive is unnecessary. Dependencies remain pinned in `go.mod` and
-`go.sum`. A version manager such as mise is optional.
+`go.sum`. Local tooling is pinned in `mise.toml`.
 
 ```sh
 go build ./cmd/tailhop

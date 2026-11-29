@@ -43,7 +43,7 @@ Use `docker compose config --quiet` to avoid printing resolved credentials.
 The optional `--auth-key` flag can also expose literal keys through shell history,
 process listings, and container metadata; remove it after enrollment.
 
-State contains node credentials. Keep `/var/lib/tailhop` private (mode 0700), owned by the runtime user, and persistent across updates. Protect backups as secrets too. Deleting state may require enrollment again and create a new identity. Do not store it in a temporary directory or commit it. See [Docker](docker.md) and [systemd](systemd.md) for ownership details.
+State contains node credentials. Keep `/var/lib/tailhop` private (mode 0700), owned by the runtime user, and persistent across updates. Protect backups as secrets too. Deleting state may require enrollment again and create a new identity. Do not store it in a temporary directory or commit it. See [Docker](docker.md) and [Linux installation](../INSTALL.md) for ownership details.
 
 ## Resource exhaustion
 
@@ -55,4 +55,4 @@ Use restrictive grants/ACLs and appropriate container resource limits or systemd
 
 ## Verification boundaries
 
-Credential-free tests exercise local forwarding, policy, cancellation, and lifecycle behavior. They do not establish live enrollment, ACL enforcement, deployment permissions, observed egress IP, or host sandbox compatibility. Run the [Docker smoke checks](docker.md#manual-verification) or [native service checks](systemd.md#verify-and-operate) on the actual deployment.
+Credential-free tests exercise local forwarding, policy, cancellation, and lifecycle behavior. They do not establish live enrollment, ACL enforcement, deployment permissions, observed egress IP, or host sandbox compatibility. Run the [Docker smoke checks](docker.md#manual-verification) or [native service checks](../INSTALL.md#sign-in-and-verify) on the actual deployment.

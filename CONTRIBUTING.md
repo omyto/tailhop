@@ -94,6 +94,10 @@ without them fail instead of silently running no fuzz tests. Linux may build a
 private Actions artifact before the gate, but cannot attach it to a release until
 the gate passes. No release credentials are passed to the called workflow.
 
+The Linux binaries workflow prepares a draft GitHub Release. To rebuild, run it
+manually with the highest stable tag as `release_tag`. Check the resulting assets
+and verify runtime behavior on both architectures before publishing the draft.
+
 ## Pull requests
 
 Keep each pull request focused. Explain the problem, the resulting behavior, and
@@ -110,7 +114,7 @@ architecture; do not weaken destination restrictions to make tests pass.
 For documentation changes, check relative links, configuration defaults, and command
 examples against the repository. Deployment changes also need the manual checks in
 the [Docker guide](docs/docker.md#manual-verification) or
-[systemd guide](docs/systemd.md#manual-service-verification). Unit tests do not prove
+[Linux installation guide](INSTALL.md#sign-in-and-verify). Unit tests do not prove
 live enrollment, ACL enforcement, state permissions, or service sandbox compatibility.
 
 ## Third-party licenses

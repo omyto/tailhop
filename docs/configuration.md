@@ -78,7 +78,7 @@ wins over `TS_STATE_DIR`; `StateDirectory=tailhop` manages ownership.
 Tailhop does not automatically parse `.env` or any application configuration file.
 Compose interpolation and systemd's optional `EnvironmentFile` are deployment
 mechanisms, not application parsers. No file is needed for standard deployments.
-See [Docker](docker.md), [systemd](systemd.md), and [secrets and state](security.md#secrets-and-state).
+See [Docker](docker.md), [Linux installation](../INSTALL.md), and [secrets and state](security.md#secrets-and-state).
 
 ## Connection admission
 

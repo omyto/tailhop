@@ -116,4 +116,6 @@ live enrollment, ACL enforcement, state permissions, or service sandbox compatib
 ## Third-party licenses
 
 When updating dependencies or bundled assets, review their redistribution terms
-and update [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) as needed.
+and update [direct dependency notices](THIRD_PARTY_NOTICES) and
+[bundled software notices](packaging/THIRD_PARTY_NOTICES) as needed. The latter
+also covers indirect dependencies and embedded assets shipped in binaries.

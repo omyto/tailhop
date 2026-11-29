@@ -83,8 +83,9 @@ tar -xzf tailhop_0.1.0_linux_amd64.tar.gz -C tailhop-install
 cd tailhop-install
 ```
 
-The archive includes `tailhop`, `install.sh`, `LICENSE`, `THIRD_PARTY_NOTICES`, this guide, and
-both files under `packaging/systemd/`. Keep the licensing materials when
+The archive includes `tailhop`, `install.sh`, `LICENSE`, `THIRD_PARTY_NOTICES`,
+`packaging/THIRD_PARTY_NOTICES`, this guide, and both files under
+`packaging/systemd/`. Keep the licensing materials when
 redistributing the executable; the notices retain upstream terms and identify
 outstanding attribution checks. They do not replace Tailhop's own MIT license.
 
